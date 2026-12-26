@@ -209,12 +209,15 @@
   $("#clearSale").onclick = () => { cart = []; drawSell(); };
 
   const otherItem = () => dialog(`<h2>Other item</h2>
-    <div class="grid"><label>What is it?<input name="what" required maxlength="60"></label><label>Price<input name="price" inputmode="decimal" required></label></div>
+    <div class="grid"><label>What is it?<input name="what" required maxlength="60"></label><label>Price<input name="price" inputmode="decimal" required></label>
+      <label>Tax rate %<input name="rate" inputmode="decimal" placeholder="${esc(cfg.tax ?? "usual")}"></label></div>
     <label class="check"><input type="checkbox" name="adult">21+ item</label>
     <div class="row"><button class="go">Add to sale</button>${cancel}</div>`, (f) => {
     const price = Core.cents(f.price.value);
     if (price === null) return fail("Enter a price like 4.99");
-    cart.push({ itemId: null, name: f.what.value.trim(), size: "", cat: "", price, cost: null, rate: null, adult: f.adult.checked, qty: 1 });
+    const rawRate = f.rate.value.trim(), rate = rawRate === "" ? null : Core.taxRate(rawRate);
+    if (rawRate !== "" && rate === null) return fail("Enter a tax rate between 0 and 100");
+    cart.push({ itemId: null, name: f.what.value.trim(), size: "", cat: "", price, cost: null, rate, adult: f.adult.checked, qty: 1 });
     drawSell();
   });
 
