@@ -266,3 +266,29 @@ describe("dates", () => {
     assert.equal(C.dayDiff("2026-12-12", "2026-12-13"), -1);
   });
 });
+
+describe("restoring a saved sale", () => {
+  test("updates changed prices, skips deleted items, and keeps Other items", () => {
+    const saved = [
+      { itemId: "1", name: "Cola", price: 150, qty: 2 },
+      { itemId: "gone", name: "Old Snack", price: 99, qty: 1 },
+      { itemId: null, name: "Custom bag", price: 50, qty: 3, adult: false },
+      { itemId: "1", name: "Cola", price: 150, qty: 0 },
+    ];
+    const catalog = [item({ id: "1", name: "Cola", price: 199, rate: 5, adult: true })];
+    const res = C.restoreCart(saved, catalog);
+    assert.equal(res.repriced, 1);
+    assert.equal(res.dropped, 1);
+    assert.equal(res.lines.length, 2);
+    assert.equal(res.lines[0].price, 199);
+    assert.equal(res.lines[0].rate, 5);
+    assert.equal(res.lines[0].adult, true);
+    assert.equal(res.lines[0].qty, 2);
+    assert.deepEqual(res.lines[1], { itemId: null, name: "Custom bag", size: "", cat: "", price: 50, cost: null, rate: null, adult: false, qty: 3 });
+  });
+
+  test("ignores invalid saved payloads", () => {
+    assert.deepEqual(C.restoreCart(null, []), { lines: [], repriced: 0, dropped: 0 });
+    assert.deepEqual(C.restoreCart("bad", []), { lines: [], repriced: 0, dropped: 0 });
+  });
+});

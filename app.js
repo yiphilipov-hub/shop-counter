@@ -36,8 +36,28 @@
   /* ---------- storage ---------- */
   const STORES = ["items", "sales", "moves", "closes", "meta"], LISTS = STORES.slice(0, 4);
   const CFG = { shop: "", tax: null, target: 25, lead: {} }; // target margin %, and delivery days by supplier
+  const CART_KEY = demo ? "shop-counter-cart-demo" : "shop-counter-cart";
   let db, items = [], sales = [], moves = [], closes = [], cfg = { ...CFG };
-  let cart = [], cat = "", pending = null, tab = "sell", showSales = 50, ticketOpen = false;
+  let cart = [], cat = "", pending = null, tab = "sell", showSales = 50, ticketOpen = false, cartLoaded = false;
+  const saveCart = () => {
+    try {
+      if (cart.length) localStorage.setItem(CART_KEY, JSON.stringify(cart));
+      else localStorage.removeItem(CART_KEY);
+    } catch {}
+  };
+  const restoreSavedCart = () => {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(CART_KEY) || "null"); } catch {}
+    const res = Core.restoreCart(raw, items);
+    cart = res.lines;
+    if (res.repriced || res.dropped) {
+      saveCart();
+      const notes = [];
+      if (res.repriced) notes.push(`${res.repriced} ${res.repriced === 1 ? "price" : "prices"} updated`);
+      if (res.dropped) notes.push(`${res.dropped} removed ${res.dropped === 1 ? "item" : "items"} skipped`);
+      toast("Sale restored: " + notes.join(", "));
+    }
+  };
   const drafts = {}; // typed counts and order amounts, kept while someone serves a customer
   const tabs = "BroadcastChannel" in window ? new BroadcastChannel("shop-counter" + (demo ? "-demo" : "")) : null;
   const open = () => new Promise((ok, no) => {
@@ -75,6 +95,7 @@
     closes.sort((a, b) => (b.n || 0) - (a.n || 0) || b.at - a.at);
     items.sort((a, b) => a.name.localeCompare(b.name));
     sales.sort((a, b) => b.at - a.at);
+    if (!cartLoaded) { cartLoaded = true; restoreSavedCart(); }
     draw();
   }
   // One at a time: a double tap must not count or order twice.
@@ -175,6 +196,7 @@
     if (l) l.qty++;
     else cart.push({ itemId: i.id, name: i.name, size: i.size, cat: i.cat, price: i.price, cost: i.cost, rate: i.rate, adult: !!i.adult, qty: 1 });
     if (i.qty - inCart(i.id) < 0) toast("More sold than counted. Check the shelf later.");
+    saveCart();
     drawSell();
     const tile = [...$("#tiles").children].find((x) => x.dataset && x.dataset.id === i.id);
     if (tile && tile.animate && !matchMedia("(prefers-reduced-motion:reduce)").matches) tile.animate([{ transform: "scale(.95)", boxShadow: "0 0 0 3px #14694b" }, { transform: "none", boxShadow: "0 0 0 3px #14694b00" }], { duration: 380, easing: "ease-out" });
@@ -194,6 +216,7 @@
     const b = e.target.closest("[data-d]"); if (!b) return;
     const l = cart[+b.dataset.n]; l.qty += +b.dataset.d;
     if (l.qty < 1) cart.splice(+b.dataset.n, 1);
+    saveCart();
     drawSell();
   };
   $("#find").oninput = () => drawSell();
@@ -206,7 +229,7 @@
     if (list.length === 1) { e.target.value = ""; add(list[0]); }
     else { toast(list.length ? "More than one match. Tap the right one." : "Not in the stock list: " + q); e.target.select(); }
   };
-  $("#clearSale").onclick = () => { cart = []; drawSell(); };
+  $("#clearSale").onclick = () => { cart = []; saveCart(); drawSell(); };
 
   const otherItem = () => dialog(`<h2>Other item</h2>
     <div class="grid"><label>What is it?<input name="what" required maxlength="60"></label><label>Price<input name="price" inputmode="decimal" required></label></div>
@@ -215,6 +238,7 @@
     const price = Core.cents(f.price.value);
     if (price === null) return fail("Enter a price like 4.99");
     cart.push({ itemId: null, name: f.what.value.trim(), size: "", cat: "", price, cost: null, rate: null, adult: f.adult.checked, qty: 1 });
+    saveCart();
     drawSell();
   });
 
@@ -231,7 +255,7 @@
       if (tender > t.total + 100000) return fail("Check the cash amount. It's over $1,000 more than the total.");
       const sale = { id: uid(), at: Date.now(), lines: cart.map((l) => ({ ...l, rate: l.rate ?? cfg.tax ?? 0 })), ...t, pay, tender, change: tender - t.total, idChecked: adult, voided: null };
       await write((s) => { s.sales.put(sale); sale.lines.forEach((l) => l.itemId && changeQty(s, l.itemId, -l.qty)); });
-      cart = []; $("#find").value = ""; await load();
+      cart = []; saveCart(); $("#find").value = ""; await load();
       done("Sale done", sale.change ? `Change ${usd(sale.change)}` : `${usd(sale.total)} ${pay}`, sale.change ? 3500 : 1600);
     });
     if (cash) {
@@ -552,7 +576,7 @@
 
   const replace = async (d) => {
     await write((s) => { STORES.forEach((n) => s[n].clear()); LISTS.forEach((n) => (d[n] || []).forEach((x) => s[n].put(x))); s.meta.put(d.cfg, "cfg"); });
-    cart = []; pending = null; await load();
+    cart = []; saveCart(); pending = null; await load();
   };
   const numOrNull = (v) => v === null || v === undefined || Number.isFinite(v);
   const text = (v) => typeof v === "string", textOrNone = (v) => v === null || v === undefined || text(v);
