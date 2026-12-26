@@ -31,6 +31,13 @@ describe("money", () => {
   test("no tax rate set means no tax", () => {
     assert.equal(C.totals([{ price: 100, qty: 1, rate: null }], null).tax, 0);
   });
+
+  test("validates custom tax rates between 0 and 100", () => {
+    assert.equal(C.taxRate("0"), 0);
+    assert.equal(C.taxRate("8.25"), 8.25);
+    assert.equal(C.taxRate("100"), 100);
+    for (const bad of ["", "-1", "100.5", "abc"]) assert.equal(C.taxRate(bad), null, bad);
+  });
 });
 
 describe("reordering", () => {

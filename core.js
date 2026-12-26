@@ -5,6 +5,7 @@ const Core = (() => {
     return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Math.round(+s * 100) : null;
   };
   const num = (v) => { const s = String(v ?? "").replace(/,/g, "").trim(); return s !== "" && Number.isFinite(+s) ? +s : null; };
+  const taxRate = (v) => { const n = num(v); return n !== null && n >= 0 && n <= 100 ? n : null; };
   const whole = (v) => { const n = num(v); return n === null ? null : Math.round(n); };
   // The same product can scan as UPC (12 digits) or EAN (13, with a leading 0).
   const code = (v) => String(v ?? "").trim().replace(/^0+(?=\d)/, "").toLowerCase();
@@ -207,6 +208,6 @@ const Core = (() => {
     return `"${s.replace(/"/g, '""')}"`;
   }).join(",")).join("\r\n");
 
-  return { cents, num, whole, code, key, totals, isLow, suggest, parseCsv, readImport, compare, merge, report, csv, pace, level, classes, toCount, margin, priceFor, thin, shelf, drawer, born21, dayDiff };
+  return { cents, num, taxRate, whole, code, key, totals, isLow, suggest, parseCsv, readImport, compare, merge, report, csv, pace, level, classes, toCount, margin, priceFor, thin, shelf, drawer, born21, dayDiff };
 })();
 if (typeof module !== "undefined") module.exports = Core;
