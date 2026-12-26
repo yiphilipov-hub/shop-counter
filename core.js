@@ -207,6 +207,32 @@ const Core = (() => {
     return `"${s.replace(/"/g, '""')}"`;
   }).join(",")).join("\r\n");
 
-  return { cents, num, whole, code, key, totals, isLow, suggest, parseCsv, readImport, compare, merge, report, csv, pace, level, classes, toCount, margin, priceFor, thin, shelf, drawer, born21, dayDiff };
+  // Restore an in-progress sale after reload against the current catalog.
+  // Catalog items pick up their latest shelf details (including updated prices);
+  // deleted items are skipped; "Other item" lines stay as entered.
+  function restoreCart(saved, items) {
+    if (!Array.isArray(saved)) return { lines: [], repriced: 0, dropped: 0 };
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const lines = [];
+    let repriced = 0, dropped = 0;
+    for (const l of saved) {
+      if (!l || typeof l !== "object" || !Number.isInteger(l.qty) || l.qty < 1) continue;
+      if (l.itemId === null) {
+        if (typeof l.name === "string" && l.name.trim() && Number.isInteger(l.price) && l.price >= 0) {
+          lines.push({ itemId: null, name: l.name, size: "", cat: "", price: l.price, cost: null, rate: l.rate ?? null, adult: !!l.adult, qty: l.qty });
+        }
+        continue;
+      }
+      const item = byId.get(l.itemId);
+      if (!item) { dropped++; continue; }
+      const price = item.price !== null && item.price !== undefined ? item.price : l.price;
+      if (!Number.isInteger(price) || price < 0) { dropped++; continue; }
+      if (Number.isInteger(l.price) && price !== l.price) repriced++;
+      lines.push({ itemId: item.id, name: item.name, size: item.size, cat: item.cat, price, cost: item.cost, rate: item.rate, adult: !!item.adult, qty: l.qty });
+    }
+    return { lines, repriced, dropped };
+  }
+
+  return { cents, num, whole, code, key, totals, isLow, suggest, parseCsv, readImport, compare, merge, report, csv, pace, level, classes, toCount, margin, priceFor, thin, shelf, drawer, born21, dayDiff, restoreCart };
 })();
 if (typeof module !== "undefined") module.exports = Core;
