@@ -55,6 +55,23 @@ describe("reordering", () => {
 });
 
 describe("spreadsheets", () => {
+  test("stock CSV keeps the soonest date on new items and only fills blank dates on existing ones", () => {
+    const csv = C.csv([["Item Name", "Soonest Date"], ["Milk", "2028-02-29"]]);
+    const incoming = C.readImport(csv, "stock.csv");
+    const [milk] = C.compare([], incoming).fresh;
+    assert.equal(milk.expiry, "2028-02-29");
+    assert.equal(C.merge(item({ expiry: "" }), milk).expiry, "2028-02-29");
+    assert.equal(C.merge(item({ expiry: "2028-03-01" }), milk).expiry, "2028-03-01");
+  });
+
+  test("invalid or missing soonest dates stay blank", () => {
+    for (const date of ["2027-02-29", "2028-04-31", "2028-13-01", "2028-1-1", "0000-01-01", "unknown", ""]) {
+      const [milk] = C.readImport(`Item Name,Soonest Date\nMilk,${date}`, "stock.csv");
+      assert.equal(milk.expiry, "", date);
+    }
+    assert.equal(C.readImport("Item Name\nMilk", "stock.csv")[0].expiry, "");
+  });
+
   test("commas, quotes and new lines survive a round trip", () => {
     const rows = [["a,b", 'c"d', "e\nf"], ["-5", "x", ""]];
     assert.deepEqual(C.parseCsv(C.csv(rows)), rows);
