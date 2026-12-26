@@ -56,13 +56,20 @@ const Core = (() => {
     barcode: ["gtin (barcode)", "gtin", "barcode", "upc", "product code"], cat: ["category", "categories", "reporting category"],
     supplier: ["supplier", "default vendor name", "vendor"], price: ["price"], cost: ["unit cost", "default unit cost", "cost"],
     qty: ["current quantity", "qty", "quantity", "stock"], par: ["stock alert count", "minimum", "par"],
-    reorder: ["reorder qty", "reorder"], adult: ["age restricted 21+", "adult", "21+"], rate: ["tax rate %", "tax rate"], archived: ["archived"]
+    reorder: ["reorder qty", "reorder"], adult: ["age restricted 21+", "adult", "21+"], rate: ["tax rate %", "tax rate"],
+    expiry: ["soonest date", "expiry", "best by", "use by"], archived: ["archived"]
   };
   const t = (v) => String(v ?? "").trim();
+  const isoDate = (v) => {
+    const s = t(v), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return "";
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? s : "";
+  };
   const clean = (r) => ({
     name: [t(r.brand), t(r.name)].filter(Boolean).join(" "), size: t(r.size), sku: t(r.sku), barcode: t(r.barcode),
     cat: t(r.cat ?? r.category), supplier: t(r.supplier), price: cents(r.price), cost: cents(r.cost), qty: whole(r.qty),
-    par: whole(r.par), reorder: whole(r.reorder), rate: num(r.rate),
+    par: whole(r.par), reorder: whole(r.reorder), rate: num(r.rate), expiry: isoDate(r.expiry),
     adult: t(r.adult) === "" ? null : /^(y|yes|true|1)$/i.test(t(r.adult))
   });
 
@@ -121,7 +128,7 @@ const Core = (() => {
   const blank = (v) => v === null || v === undefined || v === "";
   function merge(old, inc) {
     const o = { ...old };
-    for (const f of ["size", "sku", "barcode", "cat", "supplier", "price", "cost", "par", "reorder", "rate"]) if (blank(o[f]) && !blank(inc[f])) o[f] = inc[f];
+    for (const f of ["size", "sku", "barcode", "cat", "supplier", "price", "cost", "par", "reorder", "rate", "expiry"]) if (blank(o[f]) && !blank(inc[f])) o[f] = inc[f];
     o.adult = !!(o.adult || inc.adult); return o;
   }
 

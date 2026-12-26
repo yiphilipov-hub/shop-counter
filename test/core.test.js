@@ -92,6 +92,11 @@ describe("spreadsheets", () => {
   test("refuses barcodes a spreadsheet app has shortened", () => {
     assert.throws(() => C.readImport("Item Name,Barcode\nCola,4.9E+10", "x.csv"), /shortened/);
   });
+
+  test("reads Soonest Date and rejects invalid calendar dates", () => {
+    const list = C.readImport("Item Name,Soonest Date\nMilk,2027-01-15\nBad1,2026-02-30\nBad2,not-a-date", "x.csv");
+    assert.deepEqual(list.map((i) => i.expiry), ["2027-01-15", "", ""]);
+  });
 });
 
 describe("Shelf Count files", () => {
@@ -136,6 +141,11 @@ describe("recounts and imports", () => {
   test("a file can turn the ID check on, never off", () => {
     assert.equal(C.merge(item({ adult: true }), { adult: false }).adult, true);
     assert.equal(C.merge(item({ adult: false }), { adult: true }).adult, true);
+  });
+
+  test("a file fills in a blank Soonest Date and never replaces an existing one", () => {
+    assert.equal(C.merge(item({ expiry: "" }), { expiry: "2027-02-01" }).expiry, "2027-02-01");
+    assert.equal(C.merge(item({ expiry: "2027-01-10" }), { expiry: "2027-02-01" }).expiry, "2027-01-10");
   });
 });
 
