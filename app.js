@@ -607,7 +607,7 @@
     const p = pending; pending = null;
     if (how === "no") return drawImport();
     await write((s) => {
-      p.fresh.forEach((i) => s.items.put({ ...i, expiry: "", id: uid(), qty: i.qty ?? 0, adult: !!i.adult, onOrder: 0 }));
+      p.fresh.forEach((i) => s.items.put({ ...i, expiry: i.expiry || "", id: uid(), qty: i.qty ?? 0, adult: !!i.adult, onOrder: 0 }));
       p.matched.forEach((m) => {
         const fill = (o) => Object.assign(o, Core.merge(o, m.in));
         if (how === "count" && m.in.qty !== null) setQty(s, m.old.id, m.in.qty, "count", fill); else changeQty(s, m.old.id, 0, fill);
